@@ -198,17 +198,21 @@ func exportar_json_docente() -> String:
 		"selecciones_retos_por_tema_y_opcion": opciones_exportables,
 		"participaciones_propuesta": _participaciones_propuesta if _participaciones_propuesta >= MINIMO_RECURRENTES else 0,
 	}
-	var indice := 1
-	var ruta := "user://analitica_docente_%03d.json" % indice
-	while FileAccess.file_exists(ruta):
-		indice += 1
-		ruta = "user://analitica_docente_%03d.json" % indice
-	var archivo := FileAccess.open(ruta, FileAccess.WRITE)
-	if archivo == null:
-		return "No se pudo crear el archivo JSON (%s)." % error_string(FileAccess.get_open_error())
-	archivo.store_string(JSON.stringify(datos, "\t"))
-	archivo.close()
-	return "Exportación local creada: %s" % ruta.get_file()
+	# En Android se intenta primero Documentos/Bioentdex (visible para el usuario) y si falla, user://.
+	var ultimo_error := ERR_CANT_CREATE
+	for carpeta in ExportacionPublica.carpetas_candidatas(OS.SYSTEM_DIR_DOCUMENTS, "user://"):
+		if not ExportacionPublica.preparar_carpeta(carpeta):
+			continue
+		var ruta := ExportacionPublica.siguiente_ruta(carpeta, "analitica_docente", ".json")
+		var archivo := FileAccess.open(ruta, FileAccess.WRITE)
+		if archivo == null:
+			ultimo_error = FileAccess.get_open_error()
+			continue
+		archivo.store_string(JSON.stringify(datos, "\t"))
+		archivo.close()
+		return "Exportación local creada en %s: %s" % [
+			ExportacionPublica.descripcion_carpeta(carpeta), ruta.get_file()]
+	return "No se pudo crear el archivo JSON (%s)." % error_string(ultimo_error)
 
 
 func _on_especie_descubierta(_especie: Especie) -> void:

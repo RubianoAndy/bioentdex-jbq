@@ -175,23 +175,18 @@ func _exportar_tarjeta() -> void:
 	if imagen == null or imagen.is_empty():
 		_estado.text = "No se pudo capturar la tarjeta."
 		return
-	var error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CARPETA_TARJETAS))
-	if error != OK and error != ERR_ALREADY_EXISTS:
-		_estado.text = "No se pudo crear la carpeta local de tarjetas (%s)." % error_string(error)
-		return
-	var ruta := _siguiente_ruta()
-	error = imagen.save_png(ruta)
-	if error != OK:
-		_estado.text = "No se pudo guardar la tarjeta (%s)." % error_string(error)
-		return
-	_estado.text = "Tarjeta guardada localmente: %s" % ruta.get_file()
-
-
-func _siguiente_ruta() -> String:
-	var indice := 1
-	while FileAccess.file_exists(CARPETA_TARJETAS + "tarjeta_explorador_%03d.png" % indice):
-		indice += 1
-	return CARPETA_TARJETAS + "tarjeta_explorador_%03d.png" % indice
+	# En Android se intenta primero Imágenes/Bioentdex (visible en la galería) y si falla, user://.
+	var ultimo_error := ERR_CANT_CREATE
+	for carpeta in ExportacionPublica.carpetas_candidatas(OS.SYSTEM_DIR_PICTURES, CARPETA_TARJETAS):
+		if not ExportacionPublica.preparar_carpeta(carpeta):
+			continue
+		var ruta := ExportacionPublica.siguiente_ruta(carpeta, "tarjeta_explorador", ".png")
+		ultimo_error = imagen.save_png(ruta)
+		if ultimo_error == OK:
+			_estado.text = "Tarjeta guardada en %s: %s" % [
+				ExportacionPublica.descripcion_carpeta(carpeta), ruta.get_file()]
+			return
+	_estado.text = "No se pudo guardar la tarjeta (%s)." % error_string(ultimo_error)
 
 
 func _etiqueta(texto: String, tamano: int, color: Color) -> Label:
